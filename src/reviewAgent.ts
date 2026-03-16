@@ -1,7 +1,13 @@
 import OpenAI from 'openai';
 import { ReviewRequest, ReviewResult } from './types';
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const isGroq = !!process.env.GROQ_API_KEY;
+
+const client = new OpenAI(
+  isGroq
+    ? { apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1' }
+    : { apiKey: process.env.OPENAI_API_KEY }
+);
 
 const SYSTEM_PROMPT = `You are an expert code reviewer specializing in readability, structure, and maintainability. 
 Analyze the provided code and return a detailed, actionable review as a JSON object.
@@ -69,8 +75,12 @@ function buildUserPrompt(req: ReviewRequest): string {
 }
 
 export async function reviewCode(req: ReviewRequest): Promise<ReviewResult> {
+  const model = isGroq
+    ? (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile')
+    : (process.env.OPENAI_MODEL || 'gpt-4o');
+
   const response = await client.chat.completions.create({
-    model: 'gpt-4o',
+    model,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: buildUserPrompt(req) },
